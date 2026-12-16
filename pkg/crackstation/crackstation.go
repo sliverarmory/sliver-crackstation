@@ -37,6 +37,7 @@ import (
 	"github.com/bishopfox/sliver/protobuf/rpcpb"
 	"github.com/sliverarmory/sliver-crackstation/assets"
 	"github.com/sliverarmory/sliver-crackstation/pkg/hashcat"
+	"github.com/sliverarmory/sliver-crackstation/pkg/hosthealth"
 	"github.com/sliverarmory/sliver-crackstation/pkg/hostuuid"
 	"github.com/sliverarmory/sliver-crackstation/pkg/operatorconfig"
 	"github.com/sliverarmory/sliver-crackstation/pkg/protocompat"
@@ -128,6 +129,9 @@ type ServerEvent struct {
 // hashcat jobs on a single machine at the same time. It can accept tasks for n number
 // of sliver servers
 type Crackstation struct {
+	// DisableHostMetrics is set before starting any server connections.
+	DisableHostMetrics bool
+
 	Name         string
 	StatusBroker *eventBroker
 	Servers      *sync.Map
@@ -1016,19 +1020,29 @@ func (s *SliverServer) Events(ctx context.Context) (<-chan *clientpb.Event, erro
 	if rpc == nil {
 		return nil, errors.New("missing sliver server RPC client")
 	}
-	eventStream, err := rpc.CrackstationRegister(ctx, crackstation)
+	registrationCtx := ctx
+	if !s.Crackstation.DisableHostMetrics {
+		registrationCtx = hosthealth.Advertise(ctx)
+	}
+	eventStream, err := rpc.CrackstationRegister(registrationCtx, crackstation)
 	if err != nil {
 		return nil, err
 	}
 	// The server sends initial headers only after the host has been installed
 	// in its authorization registry. This is the readiness barrier for the
 	// benchmark and file-sync unary RPCs issued after Events returns.
-	if _, err := eventStream.Header(); err != nil {
+	header, err := eventStream.Header()
+	if err != nil {
 		return nil, fmt.Errorf("wait for crackstation registration readiness: %w", err)
 	}
 	events := make(chan *clientpb.Event)
 	go func() {
 		defer close(events)
+		if !s.Crackstation.DisableHostMetrics {
+			reportCtx, stop := context.WithCancel(ctx)
+			defer stop()
+			hosthealth.Start(reportCtx, rpc, header)
+		}
 		for {
 			event, err := eventStream.Recv()
 			if err == io.EOF || event == nil {
