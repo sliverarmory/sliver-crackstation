@@ -5,6 +5,7 @@ option go_package = "github.com/bishopfox/sliver/protobuf/rpcpb";
 import "commonpb/common.proto";
 import "sliverpb/sliver.proto";
 import "clientpb/client.proto";
+import "clientpb/hostmetrics.proto";
 
 service SliverRPC {
 
@@ -128,6 +129,10 @@ service SliverRPC {
   rpc Crack(clientpb.CrackCommand) returns (clientpb.CrackResponse);
   rpc CrackJobs(commonpb.Empty) returns (clientpb.CrackJobs);
   rpc CrackJobByID(clientpb.CrackJob) returns (clientpb.CrackJob);
+  rpc CrackJobCancel(clientpb.CrackJob) returns (clientpb.CrackJob);
+  rpc CrackJobPause(clientpb.CrackJob) returns (clientpb.CrackJob);
+  rpc CrackJobResume(clientpb.CrackJob) returns (clientpb.CrackJob);
+  rpc CrackJobDelete(clientpb.CrackJob) returns (commonpb.Empty);
   rpc CrackTop(commonpb.Empty) returns (clientpb.CrackTopSnapshot);
   rpc CrackstationRegister(clientpb.Crackstation)
       returns (stream clientpb.Event);
@@ -313,4 +318,9 @@ service SliverRPC {
   // *** Cached Crackstation Benchmarks ***
   rpc CrackstationBenchmarks(commonpb.Empty)
       returns (clientpb.CrackBenchmarkSnapshots);
+
+  // Whole-host monitoring. Reports are bound to the active registration.
+  rpc ReportHostMetrics(stream clientpb.HostMetricsReading) returns (commonpb.Empty);
+  rpc GetHostMetrics(clientpb.HostMetricsQuery) returns (clientpb.HostMetricsUpdate);
+  rpc WatchHostMetrics(clientpb.HostMetricsQuery) returns (stream clientpb.HostMetricsUpdate);
 }
