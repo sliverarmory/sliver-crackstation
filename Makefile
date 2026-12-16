@@ -19,12 +19,14 @@ EXECUTABLES = $(GO) uname cut
 K := $(foreach exec,$(EXECUTABLES),\
         $(if $(shell which $(exec)),some string,$(error "No $(exec) in PATH")))
 
-GO_VERSION = $(shell $(GO) version)
-GO_MAJOR_VERSION = $(shell $(GO) version | cut -c 14- | cut -d' ' -f1 | cut -d'.' -f1)
-GO_MINOR_VERSION = $(shell $(GO) version | cut -c 14- | cut -d' ' -f1 | cut -d'.' -f2)
+GO_VERSION = $(shell $(GO) env GOVERSION | cut -c 3-)
+GO_MAJOR_VERSION = $(word 1,$(subst ., ,$(GO_VERSION)))
+GO_MINOR_VERSION = $(word 2,$(subst ., ,$(GO_VERSION)))
+GO_PATCH_VERSION = $(or $(word 3,$(subst ., ,$(GO_VERSION))),0)
 MIN_SUPPORTED_GO_MAJOR_VERSION = 1
 MIN_SUPPORTED_GO_MINOR_VERSION = 27
-GO_VERSION_VALIDATION_ERR_MSG = Golang version is not supported, please update to at least $(MIN_SUPPORTED_GO_MAJOR_VERSION).$(MIN_SUPPORTED_GO_MINOR_VERSION)
+MIN_SUPPORTED_GO_PATCH_VERSION = 3
+GO_VERSION_VALIDATION_ERR_MSG = Golang version is not supported, please update to at least $(MIN_SUPPORTED_GO_MAJOR_VERSION).$(MIN_SUPPORTED_GO_MINOR_VERSION).$(MIN_SUPPORTED_GO_PATCH_VERSION)
 
 
 #
@@ -52,7 +54,7 @@ validate-go-version:
 	elif [ $(GO_MAJOR_VERSION) -lt $(MIN_SUPPORTED_GO_MAJOR_VERSION) ]; then \
 		echo '$(GO_VERSION_VALIDATION_ERR_MSG)';\
 		exit 1; \
-	elif [ $(GO_MINOR_VERSION) -lt $(MIN_SUPPORTED_GO_MINOR_VERSION) ] ; then \
+	elif [ $(GO_MINOR_VERSION) -lt $(MIN_SUPPORTED_GO_MINOR_VERSION) ] || { [ $(GO_MINOR_VERSION) -eq $(MIN_SUPPORTED_GO_MINOR_VERSION) ] && [ $(GO_PATCH_VERSION) -lt $(MIN_SUPPORTED_GO_PATCH_VERSION) ]; }; then \
 		echo '$(GO_VERSION_VALIDATION_ERR_MSG)';\
 		exit 1; \
 	fi
