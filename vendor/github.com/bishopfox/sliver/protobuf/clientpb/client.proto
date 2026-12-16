@@ -218,6 +218,7 @@ message ImplantConfig {
   bool TrafficEncodersEnabled = 152;
   repeated string TrafficEncoders = 153;
   string Extension = 154;
+  string ServiceName = 156;
   reserved 155;
   reserved "SpoofData";
 
@@ -696,6 +697,9 @@ message WebContent {
   string Sha256 = 7;
 
   bytes Content = 9;
+  // Upload request only: replace stored bytes even when Content is empty.
+  // Empty Content without this flag preserves existing content during metadata updates.
+  bool ReplaceContent = 10;
 }
 
 message WebsiteAddContent {
@@ -1595,6 +1599,7 @@ enum CrackJobStatus {
   COMPLETED = 1;
   FAILED = 2;
   CANCELLED = 3;
+  PAUSED = 4;
 }
 
 enum CrackTaskKind {

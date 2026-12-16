@@ -51,10 +51,14 @@ const (
 
 const minKeepaliveTime = 5 * time.Minute
 
+const disableHostMetricsFlagStr = "disable-host-metrics"
+const disableHostMetricsHelp = "Disable whole-host CPU, RAM, disk, network and GPU monitoring"
+
 func initConnectCmd() *cobra.Command {
 	connectCmd.Flags().StringP(nameFlagStr, "n", "", "Name of the crackstation (blank = hostname)")
 	connectCmd.Flags().StringP(operatorConfigFlagStr, "c", "", "Path to operator config file")
 	connectCmd.Flags().Bool(forceFlagStr, false, "Force unpacking of assets")
+	connectCmd.Flags().Bool(disableHostMetricsFlagStr, false, disableHostMetricsHelp)
 	connectCmd.Flags().Bool(disableTUIFlagStr, false, "Disable the TUI and log status to stdout")
 	connectCmd.Flags().Bool(forceBenchmarkFlagStr, false, "Always run hashcat benchmarks before starting")
 	connectCmd.Flags().Duration(grpcKeepaliveTimeFlagStr, minKeepaliveTime, "gRPC keepalive ping interval")
@@ -89,6 +93,7 @@ var connectCmd = &cobra.Command{
 }
 
 type connectOptions struct {
+	DisableHostMetrics           bool
 	Name                         string
 	OperatorConfig               string
 	Force                        bool
@@ -101,6 +106,10 @@ type connectOptions struct {
 }
 
 func connectOptionsFromFlags(flags *pflag.FlagSet) (connectOptions, error) {
+	disableMetrics, err := flags.GetBool(disableHostMetricsFlagStr)
+	if err != nil {
+		return connectOptions{}, err
+	}
 	disableTUI, err := flags.GetBool(disableTUIFlagStr)
 	if err != nil {
 		return connectOptions{}, err
@@ -151,6 +160,7 @@ func connectOptionsFromFlags(flags *pflag.FlagSet) (connectOptions, error) {
 		OperatorConfig:               configPath,
 		Force:                        force,
 		DisableTUI:                   disableTUI,
+		DisableHostMetrics:           disableMetrics,
 		ForceBenchmark:               forceBenchmark,
 		KeepaliveTime:                keepaliveTime,
 		KeepaliveTimeout:             keepaliveTimeout,
@@ -164,6 +174,7 @@ func parseConnectOptions(args []string) (connectOptions, error) {
 	flags.StringP(nameFlagStr, "n", "", "Name of the crackstation (blank = hostname)")
 	flags.StringP(operatorConfigFlagStr, "c", "", "Path to operator config file")
 	flags.Bool(forceFlagStr, false, "Force unpacking of assets")
+	flags.Bool(disableHostMetricsFlagStr, false, disableHostMetricsHelp)
 	flags.Bool(disableTUIFlagStr, false, "Disable the TUI and log status to stdout")
 	flags.Bool(forceBenchmarkFlagStr, false, "Always run hashcat benchmarks before starting")
 	flags.Duration(grpcKeepaliveTimeFlagStr, minKeepaliveTime, "gRPC keepalive ping interval")
@@ -253,6 +264,7 @@ func runConnectWithOptions(options connectOptions) error {
 	if err := ensureBenchmarks(cracker, options.ForceBenchmark); err != nil {
 		return err
 	}
+	cracker.DisableHostMetrics = options.DisableHostMetrics
 	cracker.SetUploadBenchmarkOnConnect(options.ForceBenchmark)
 
 	for _, config := range configs {
